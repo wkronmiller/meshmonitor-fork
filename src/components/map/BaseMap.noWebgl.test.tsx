@@ -70,7 +70,9 @@ function renderMap(tilesetId: string, extra: Partial<Parameters<typeof BaseMap>[
   const mapRef = createRef<L.Map>();
   const utils = render(
     <div style={{ width: 400, height: 300 }}>
-      <BaseMap center={[0, 0]} zoom={3} tilesetId={tilesetId} mapRef={mapRef} {...extra} />
+      {/* A configured Carto key is what these Carto-vector cases model; the
+          unkeyed case is covered separately below (fork: it draws OSM). */}
+      <BaseMap center={[0, 0]} zoom={3} tilesetId={tilesetId} mapRef={mapRef} cartoApiKey="test-key" {...extra} />
     </div>,
   );
   return { mapRef, ...utils };
@@ -109,7 +111,7 @@ describe('BaseMap with a vector tileset and no WebGL2 (probe fails)', () => {
     const { mapRef } = renderMap('cartoPositron');
     const { raster, vector } = layersOf(mapRef.current!);
     expect(vector).toBe(0);
-    expect(raster).toEqual(['https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png']);
+    expect(raster).toEqual(['https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png?key=test-key']);
     expect(document.querySelector('.leaflet-gl-layer')).toBeNull();
     expect(consoleError).not.toHaveBeenCalled();
   });
@@ -133,10 +135,10 @@ describe('BaseMap with a vector tileset and no WebGL2 (probe fails)', () => {
 
   it('picks the dark raster for a dark vector style', () => {
     const { mapRef } = renderMap('cartoDarkMatter');
-    expect(layersOf(mapRef.current!).raster).toEqual(['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png']);
+    expect(layersOf(mapRef.current!).raster).toEqual(['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png?key=test-key']);
     cleanup();
     const again = renderMap('cartoVoyagerDark');
-    expect(layersOf(again.mapRef.current!).raster).toEqual(['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png']);
+    expect(layersOf(again.mapRef.current!).raster).toEqual(['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png?key=test-key']);
   });
 
   it('keeps the CARTO key on the raster twin', () => {
@@ -163,10 +165,10 @@ describe('BaseMap with a vector tileset and no WebGL2 (probe fails)', () => {
     render(
       <>
         <div style={{ width: 400, height: 300 }}>
-          <BaseMap center={[0, 0]} zoom={3} tilesetId="cartoPositron" />
+          <BaseMap center={[0, 0]} zoom={3} tilesetId="cartoPositron" cartoApiKey="test-key" />
         </div>
         <div style={{ width: 400, height: 300 }}>
-          <BaseMap center={[0, 0]} zoom={3} tilesetId="cartoDarkMatter" />
+          <BaseMap center={[0, 0]} zoom={3} tilesetId="cartoDarkMatter" cartoApiKey="test-key" />
         </div>
       </>,
     );
@@ -204,7 +206,7 @@ describe('BaseMap when the probe passes but MapLibre cannot get a context', () =
 
     const { raster, vector } = layersOf(mapRef.current!);
     expect(vector).toBe(0);
-    expect(raster).toEqual(['https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png']);
+    expect(raster).toEqual(['https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png?key=test-key']);
     // The adapter's container is not left behind in the tile pane.
     expect(document.querySelector('.leaflet-gl-layer')).toBeNull();
     expect(screen.getAllByTestId('vector-fallback-notice')).toHaveLength(1);
@@ -227,7 +229,7 @@ describe('BaseMap when the probe passes but MapLibre cannot get a context', () =
     const { mapRef } = renderMap('cartoDarkMatter');
     expect(consoleError).not.toHaveBeenCalled();
     expect(layersOf(mapRef.current!)).toEqual({
-      raster: ['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'],
+      raster: ['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png?key=test-key'],
       vector: 0,
     });
   });
@@ -280,5 +282,17 @@ describe('BaseMap error boundary', () => {
     });
     expect(screen.queryByTestId('map-unavailable')).toBeNull();
     expect(container.querySelector('.leaflet-container')).not.toBeNull();
+  });
+});
+
+describe('BaseMap with an unkeyed Carto basemap (platform fork)', () => {
+  it('draws OpenStreetMap raster tiles instead of watermark tiles', () => {
+    const { mapRef } = renderMap('cartoDark', { cartoApiKey: null });
+    expect(layersOf(mapRef.current!)).toEqual({
+      raster: ['https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'],
+      vector: 0,
+    });
+    // The substitution is a provider change, not a WebGL fallback: no notice.
+    expect(screen.queryByTestId('vector-fallback-notice')).toBeNull();
   });
 });

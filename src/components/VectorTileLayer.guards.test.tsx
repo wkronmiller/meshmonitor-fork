@@ -208,7 +208,7 @@ describe('VectorTileLayer when the WebGL context is lost', () => {
     const mapRef = createRef<L.Map>();
     const ui = (tilesetId: string) => (
       <div style={{ width: 400, height: 300 }}>
-        <BaseMap center={[0, 0]} zoom={3} tilesetId={tilesetId} mapRef={mapRef} />
+        <BaseMap center={[0, 0]} zoom={3} tilesetId={tilesetId} mapRef={mapRef} cartoApiKey="test-key" />
       </div>
     );
     const { rerender } = render(ui('cartoPositron'));
@@ -227,7 +227,7 @@ describe('VectorTileLayer when the WebGL context is lost', () => {
     mapRef.current!.eachLayer((l) => {
       if (l instanceof L.TileLayer) rasterUrls.push((l as L.TileLayer & { _url: string })._url);
     });
-    expect(rasterUrls).toEqual(['https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png']);
+    expect(rasterUrls).toEqual(['https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png?key=test-key']);
     expect(screen.getByTestId('vector-fallback-notice').textContent).toContain('map.vector_context_lost_notice');
     // No new GL map was built for the same tileset.
     expect(glMaps).toHaveLength(1);

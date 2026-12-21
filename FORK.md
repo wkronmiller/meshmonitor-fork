@@ -51,7 +51,25 @@ Consequences worth knowing:
   trusted user's id.
 - `DISABLE_AUTH=false` (or unset) restores stock upstream behavior exactly.
 
+### Keyless basemaps — draw OpenStreetMap instead of keyless Carto
+
+Carto's basemaps answer with HTTP 200 PNGs that carry an "API KEY REQUIRED"
+watermark when no key is configured, so the browser cannot detect the problem
+and a stored Carto tileset id silently renders a watermarked map.
+
+- `src/config/tilesets.ts` — `resolveKeylessTileset(tileset, cartoApiKey)`
+  substitutes the keyless `KEYLESS_FALLBACK_TILESET_ID` (`osm`) for any
+  Carto-hosted tileset when no key is configured.
+- `src/components/map/BaseMap.tsx` and `src/config/basemap3d.ts` — resolve
+  through that helper, so the 2D Leaflet map, the mini-map and the 3D raster
+  fallback all agree.
+
+A stored tileset preference is untouched: it keeps its Carto id and is used
+verbatim again once a key exists. MapLibre 3D keeps its own vector style; only
+the raster fallback it substitutes changes.
+
 ## Build and deploy
+
 
 `.woodpecker.yml` builds the image on pushes to `platform` and pushes
 `docker-registry.apps.rory.technology/meshmonitor-fork:<commit-sha>`.
@@ -63,4 +81,3 @@ Pin the image by commit tag and set `DISABLE_AUTH=true` there, not here.
 ## License
 
 Upstream MeshMonitor is BSD-3-Clause; this fork keeps that license.
-

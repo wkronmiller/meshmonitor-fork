@@ -14,7 +14,7 @@
  *    the 2D view is unaffected. Style-based vector presets (CARTO Voyager
  *    etc., #5448) instead use their raster twin (`TilesetConfig.url`).
  */
-import { getTilesetById, getRasterTileset, type TilesetId, type CustomTileset } from './tilesets';
+import { getTilesetById, getRasterTileset, resolveKeylessTileset, type TilesetId, type CustomTileset } from './tilesets';
 import { withCartoKey } from './cartoKey';
 
 export interface Basemap3DSource {
@@ -53,14 +53,17 @@ export function resolve3DBasemap(
   // still raster-only (CARTO_API_KEY_PLAN.md Phase 3). Other vector tilesets
   // have no raster form and fall back to `osm`.
   const { tileset, substituted } = getRasterTileset(getTilesetById(tilesetId, custom));
+  // Same keyless rule as the 2D map: an unkeyed Carto basemap draws
+  // watermark tiles, so 3D draws OpenStreetMap instead.
+  const resolved = resolveKeylessTileset(tileset, cartoApiKey);
 
   return {
     // #4934: append the Carto key to each expanded subdomain URL (no-op for
     // non-Carto hosts / empty key) so the 3D raster basemap is unwatermarked.
-    tiles: expandSubdomains(tileset.url).map((u) => withCartoKey(u, cartoApiKey)),
-    attribution: tileset.attribution,
-    maxZoom: tileset.maxZoom,
-    usedFallback: substituted,
+    tiles: expandSubdomains(resolved.tileset.url).map((u) => withCartoKey(u, cartoApiKey)),
+    attribution: resolved.tileset.attribution,
+    maxZoom: resolved.tileset.maxZoom,
+    usedFallback: substituted || resolved.substituted,
   };
 }
 

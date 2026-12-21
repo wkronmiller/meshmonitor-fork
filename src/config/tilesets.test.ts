@@ -5,6 +5,7 @@ import {
   getTilesetById,
   getAllTilesets,
   getRasterTileset,
+  resolveKeylessTileset,
   isVectorTileUrl,
   normalizeCustomMaxZoom,
   DEFAULT_CUSTOM_MAX_ZOOM,
@@ -244,5 +245,40 @@ describe('custom tileset maxZoom clamp (#5516)', () => {
     const all = getAllTilesets([withMax(Infinity)]);
     expect(all.find((t) => t.id === 'custom-vec')!.maxZoom).toBe(18);
     expect(all.find((t) => t.id === 'osm')!.maxZoom).toBe(19);
+  });
+});
+
+describe('tilesets — keyless Carto fallback (platform fork)', () => {
+  it('draws OpenStreetMap for a Carto basemap when no key is configured', () => {
+    const resolved = resolveKeylessTileset(getTilesetById('cartoDark'), null);
+    expect(resolved.substituted).toBe(true);
+    expect(resolved.tileset.id).toBe('osm');
+    expect(resolved.tileset.url).toContain('tile.openstreetmap.org');
+  });
+
+  it('keeps a Carto vector style from reaching MapLibre unkeyed', () => {
+    const resolved = resolveKeylessTileset(getTilesetById('cartoVoyager'), '');
+    expect(resolved.tileset.id).toBe('osm');
+    expect(resolved.tileset.isVector).toBeFalsy();
+  });
+
+  it('leaves the chosen Carto basemap alone once a key is configured', () => {
+    const resolved = resolveKeylessTileset(getTilesetById('cartoDark'), 'publishable-key');
+    expect(resolved.substituted).toBe(false);
+    expect(resolved.tileset.id).toBe('cartoDark');
+  });
+
+  it('never touches non-Carto tilesets', () => {
+    for (const id of ['osm', 'osmHot', 'esriSatellite', 'openTopo', 'esriDarkGray']) {
+      const resolved = resolveKeylessTileset(getTilesetById(id), null);
+      expect(resolved.substituted).toBe(false);
+      expect(resolved.tileset.id).toBe(id);
+    }
+  });
+
+  it('treats a custom Carto-hosted template as key-gated', () => {
+    const custom = [{ id: 'custom-carto', name: 'Custom Carto', url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png' }];
+    const resolved = resolveKeylessTileset(getTilesetById('custom-carto', custom as never), null);
+    expect(resolved.tileset.id).toBe('osm');
   });
 });

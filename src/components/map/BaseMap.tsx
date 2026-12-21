@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useState, type CSSProperties, type ReactNode, type Ref } from 'react';
 import type { Map as LeafletMap } from 'leaflet';
 import { MapContainer, TileLayer } from 'react-leaflet';
-import { getTilesetById, getRasterTileset, DEFAULT_TILESET_ID, type TilesetId, type CustomTileset } from '../../config/tilesets';
+import { getTilesetById, getRasterTileset, resolveKeylessTileset, DEFAULT_TILESET_ID, type TilesetId, type CustomTileset } from '../../config/tilesets';
 import { withCartoKey } from '../../config/cartoKey';
 import { lazyWithPreload } from '../../utils/lazyWithPreload';
 // MapLibre GL (~1.2 MB of JS) is needed only to draw a vector tileset, and the
@@ -184,7 +184,14 @@ function BaseMapShell({
   sidebarTitle,
 }: BaseMapProps) {
   const resolvedId = tilesetId ?? DEFAULT_TILESET_ID;
-  const selectedTileset = getTilesetById(resolvedId, customTilesets ?? []);
+  // A Carto basemap without a Carto key renders "API KEY REQUIRED" watermark
+  // tiles (the response is a valid PNG, so nothing here can detect it), so the
+  // fork draws OpenStreetMap instead. `resolveKeylessTileset` is a no-op for
+  // every non-Carto tileset and whenever a key is configured.
+  const selectedTileset = resolveKeylessTileset(
+    getTilesetById(resolvedId, customTilesets ?? []),
+    cartoApiKey,
+  ).tileset;
 
   // Vector tiles need WebGL2. `vectorAvailable` is page-wide (probe, or a
   // layer that failed to build); `vectorDownFor` is this map only (a context

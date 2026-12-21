@@ -344,6 +344,8 @@ vi.mock('../../config/tilesets', () => ({
       ? { url: 'http://tileserver.local/data/v3/{z}/{x}/{y}.pbf', attribution: '', maxZoom: 19, isVector: true }
       : { url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', attribution: '© OSM', maxZoom: 19 }
   ),
+  // Fork keyless-Carto substitution: inert here, the fixture has no Carto host.
+  resolveKeylessTileset: (tileset: unknown) => ({ tileset, substituted: false }),
   DEFAULT_TILESET_ID: 'osm',
 }));
 

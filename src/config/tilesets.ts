@@ -1,6 +1,7 @@
 /**
  * Available map tilesets configuration
  */
+import { isCartoUrl } from './cartoKey';
 
 // Type-safe tileset IDs using string literal union (predefined only)
 export type PredefinedTilesetId =
@@ -299,6 +300,39 @@ export function resolveStyleUrl(styleUrl: string, baseUri: string): string {
 export function getRasterTileset(tileset: TilesetConfig): { tileset: TilesetConfig; substituted: boolean } {
   if (!tileset.isVector || tileset.styleUrl) return { tileset, substituted: false };
   return { tileset: TILESETS[DEFAULT_TILESET_ID], substituted: true };
+}
+
+/**
+ * Keyless provider fallback (platform fork).
+ *
+ * Carto retired its keyless rasters: an unkeyed request to
+ * `basemaps.cartocdn.com` returns a valid HTTP 200 PNG with "API KEY
+ * REQUIRED" stamped across it, which no browser-side check can detect.
+ * Upstream only avoids Carto when it is picking a *default* (#5015), so a
+ * stored or explicitly chosen Carto basemap still renders the watermark on a
+ * deployment that has no key. This fork is deployed without a Carto key, so
+ * every Carto basemap resolves to OpenStreetMap instead — the plain Leaflet
+ * tiles. Configure a Carto key (`cartoApiKey`) and the chosen basemap is drawn
+ * unchanged, exactly like upstream.
+ */
+export const KEYLESS_FALLBACK_TILESET_ID: PredefinedTilesetId = 'osm';
+
+/**
+ * Resolve the tileset to actually draw for a deployment's Carto key.
+ *
+ * Pure; `substituted` tells a caller a Carto basemap was replaced so it can
+ * say so. Anything not served by the Carto CDN is returned untouched, as is
+ * everything when a key is configured.
+ */
+export function resolveKeylessTileset(
+  tileset: TilesetConfig,
+  cartoApiKey: string | null | undefined,
+): { tileset: TilesetConfig; substituted: boolean } {
+  if (cartoApiKey) return { tileset, substituted: false };
+  if (!isCartoUrl(tileset.styleUrl ?? tileset.url)) return { tileset, substituted: false };
+  const fallback = TILESETS[KEYLESS_FALLBACK_TILESET_ID];
+  if (fallback.id === tileset.id) return { tileset, substituted: false };
+  return { tileset: fallback, substituted: true };
 }
 
 /**
