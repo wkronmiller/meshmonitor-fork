@@ -61,6 +61,19 @@ const COMMON_TEST = {
   },
 };
 
+/** Fork: bounded default worker count (see `maxWorkers` below). */
+const DEFAULT_MAX_WORKERS = 4;
+
+/**
+ * Worker cap for a run: `VITEST_MAX_WORKERS` when it is a positive integer,
+ * otherwise the bounded default. Both local and CI runs share the default so a
+ * developer's box and a CI shard behave the same unless someone opts out.
+ */
+function resolveMaxWorkers(): number {
+  const parsed = Number.parseInt(process.env.VITEST_MAX_WORKERS ?? '', 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_MAX_WORKERS;
+}
+
 export default defineConfig({
   plugins: [react()],
   test: {
@@ -77,7 +90,18 @@ export default defineConfig({
     //
     // Memory is now bounded by `maxWorkers`, not by running one file at a time.
     // If OOM ever returns, lower `maxWorkers` — do not re-serialize the suite.
-    maxWorkers: process.env.CI ? 4 : '75%',
+    //
+    // Fork: bound the worker count instead of Vitest's 75%-of-cores local
+    // default. Measured 2026-12-21 on the 32-core shared host this fork is
+    // developed on (3510 files / 49k tests): the 75% default is 24 forks and it
+    // held host load average at ~72 for the length of the run, starving the
+    // production pods, Consul and TimescaleDB that share the box. The bounded
+    // run costs far less than that: 4 forks finish in 27.5 min, peak 2.7 GB RSS
+    // and add ~4 to load average. Per-file bootstrap dominates either way —
+    // ~1.3 s of every ~1.9 s per file is fork spawn plus collection — so extra
+    // workers mostly multiply memory, not throughput. Raise it deliberately
+    // with `VITEST_MAX_WORKERS=<n>` on an idle host or a dedicated CI shard.
+    maxWorkers: resolveMaxWorkers(),
     exclude: COMMON_EXCLUDE,
     projects: [
       {

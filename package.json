@@ -26,6 +26,7 @@
     "test": "vitest",
     "test:ui": "vitest --ui",
     "test:run": "vitest run",
+    "test:changed": "vitest run --changed",
     "test:coverage": "vitest run --coverage",
     "test:quick-start": "tests/test-quick-start.sh",
     "test:workspace-e2e": "vite build && playwright test -c tests/workspace-e2e/playwright.config.ts --trace off",

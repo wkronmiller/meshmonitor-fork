@@ -78,6 +78,21 @@ The deployment lives in `wkronmiller/meshmonitor` (Compose) and is rolled out
 by `ansible-playbooks/playbooks/services/meshmonitor/deploy-meshmonitor.yml`.
 Pin the image by commit tag and set `DISABLE_AUTH=true` there, not here.
 
+## Testing
+
+`vitest.config.ts` caps the run at 4 workers instead of Vitest's 75%-of-cores
+local default, because this checkout is developed on a shared host. Measured
+2026-12-21 (3510 files / 49,039 tests): the 75% default is 24 forks and held
+host load average at ~72 (baseline 5-9) for the whole run; capped at 4 the same
+suite passes in 27.5 min with 2.7 GB peak RSS and roughly +4 load average.
+Set `VITEST_MAX_WORKERS=<n>` on an idle host or CI shard to change it.
+`npm run test:changed` runs only the files affected by the current Git diff.
+
+Per-file bootstrap is why more workers buy so little throughput: about 1.3 s of
+every 1.9 s per file is worker spawn plus collection, and the suite is ~3500
+files. `--no-isolate` removes most of that (6x on a 40-file sample) but breaks
+the per-file module state the upstream suite assumes, so it stays off.
+
 ## License
 
 Upstream MeshMonitor is BSD-3-Clause; this fork keeps that license.
