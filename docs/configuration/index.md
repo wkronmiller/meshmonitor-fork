@@ -210,6 +210,7 @@ If you're running multiple MeshMonitor instances on the same host (different por
 |----------|-------------|---------|
 | `DISABLE_ANONYMOUS` | Disable anonymous access - require login for all features | `false` |
 | `DISABLE_LOCAL_AUTH` | Disable local username/password authentication (OIDC only) | `false` |
+| `DISABLE_AUTH` | Fork patch. Handle every request as the administrator named by `ADMIN_USERNAME` (falling back to the most recently active admin). Removes the login page, account checks and API-token requirement from the access path. Only use when the instance is reachable **exclusively** through a network that already authenticates the caller, such as a Tailscale tailnet; MeshMonitor itself then enforces no authentication | `false` |
 | `ADMIN_USERNAME` | Override default admin username on first run | `admin` |
 | `ADMIN_PASSWORD` | Password for the first admin, used **only** when that account is created on first boot. Never resets an existing admin's password. Must be at least 8 characters; an empty or shorter value logs a warning and falls back to `changeme`. Not printed in the log | `changeme` |
 

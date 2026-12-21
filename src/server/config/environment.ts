@@ -321,6 +321,15 @@ export interface EnvironmentConfig {
   /** First-admin password from ADMIN_PASSWORD (#5874). Never log this. */
   adminPassword: string | undefined;
   adminPasswordProvided: boolean;
+  /**
+   * DISABLE_AUTH: treat every request as a signed-in administrator (fork patch).
+   *
+   * Only for instances reachable exclusively through a network that already
+   * authenticates the caller, such as a Tailscale tailnet. See
+   * `auth/trustedAccess.ts`.
+   */
+  disableAuth: boolean;
+  disableAuthProvided: boolean;
 
   // Passkeys / WebAuthn (#5841). Both optional: when unset the RP ID and
   // origin come from each request (req.hostname / req.protocol).
@@ -700,6 +709,8 @@ export function loadEnvironmentConfig(): EnvironmentConfig {
     wasProvided: process.env.ADMIN_USERNAME !== undefined
   };
   const adminPassword = parseAdminPassword(process.env.ADMIN_PASSWORD, (msg) => logger.warn(msg));
+  // Fork patch: trust the network instead of MeshMonitor's own accounts.
+  const disableAuth = parseBoolean('DISABLE_AUTH', process.env.DISABLE_AUTH, false);
 
   // ============ PASSKEYS / WEBAUTHN (#5841) ============
   // A passkey is bound to one hostname (the RP ID). Behind a reverse proxy the
@@ -924,6 +935,7 @@ export function loadEnvironmentConfig(): EnvironmentConfig {
   logger.debug('   --- Authentication ---');
   logger.debug(`   DISABLE_ANONYMOUS: ${disableAnonymous.value} (${src(disableAnonymous.wasProvided)})`);
   logger.debug(`   DISABLE_LOCAL_AUTH: ${disableLocalAuth.value} (${src(disableLocalAuth.wasProvided)})`);
+  logger.debug(`   DISABLE_AUTH: ${disableAuth.value} (${src(disableAuth.wasProvided)})`);
   if (adminUsername.wasProvided) {
     logger.debug(`   ADMIN_USERNAME: ${adminUsername.value} (env)`);
   }
@@ -1062,6 +1074,8 @@ export function loadEnvironmentConfig(): EnvironmentConfig {
     adminUsernameProvided: adminUsername.wasProvided,
     adminPassword: adminPassword.value,
     adminPasswordProvided: adminPassword.wasProvided,
+    disableAuth: disableAuth.value,
+    disableAuthProvided: disableAuth.wasProvided,
 
     // Passkeys / WebAuthn
     webauthnRpId: webauthnRpId.value,

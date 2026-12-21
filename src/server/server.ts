@@ -25,6 +25,7 @@ import { initializeWebSocket } from './services/webSocketService.js';
 import { initializeOIDC } from './auth/oidcAuth.js';
 import { apiLimiter, mcpLimiter } from './middleware/rateLimiters.js';
 import { requireAPIToken } from './auth/authMiddleware.js';
+import { trustedAccess } from './auth/trustedAccess.js';
 import mcpRouter from './routes/mcpRoutes.js';
 import { setupAccessLogger } from './middleware/accessLogger.js';
 import { getEnvironmentConfig, resetEnvironmentConfig } from './config/environment.js';
@@ -250,6 +251,10 @@ app.use(sessionMiddleware);
 import { csrfTokenMiddleware, csrfProtection } from './middleware/csrf.js';
 app.use(csrfTokenMiddleware); // Generate and attach tokens to all requests
 // csrfProtection applied to API routes below (after CSRF token endpoint)
+
+// Fork patch: with DISABLE_AUTH the network is the access boundary, so bind
+// every request to this instance's administrator before any route runs.
+app.use(trustedAccess());
 
 // Initialize OIDC if configured
 initializeOIDC()

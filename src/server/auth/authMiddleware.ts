@@ -11,6 +11,7 @@ import databaseService from '../../services/database.js';
 import { logger } from '../../utils/logger.js';
 import { extractProxyUser, isAdminUser, isNormalProxyUserAllowed } from './proxyAuth.js';
 import { getEnvironmentConfig } from '../config/environment.js';
+import { isAuthDisabled, resolveTrustedUser } from './trustedAccess.js';
 
 /**
  * Bind a proxy-auth-authenticated user to a fresh session ID, mirroring the
@@ -652,6 +653,21 @@ export async function hasPermission(user: User, resource: ResourceType, action: 
 export function requireAPIToken() {
   return async (req: Request, res: Response, next: NextFunction) => {
     try {
+      // Fork patch: with DISABLE_AUTH the network authenticates callers, so
+      // the v1 API and MCP endpoint answer as the trusted administrator
+      // instead of demanding a bearer token.
+      if (isAuthDisabled()) {
+        const trustedUser = await resolveTrustedUser();
+        if (!trustedUser) {
+          return res.status(503).json({
+            error: 'This instance has no active administrator for DISABLE_AUTH',
+            code: 'TRUSTED_ACCESS_UNAVAILABLE'
+          });
+        }
+        req.user = trustedUser;
+        return next();
+      }
+
       // Extract token from Authorization header
       const authHeader = req.headers.authorization;
       if (!authHeader || !authHeader.startsWith('Bearer ')) {

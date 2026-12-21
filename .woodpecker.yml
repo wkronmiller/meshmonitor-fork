@@ -1,0 +1,32 @@
+labels:
+  host: morningstar
+
+# Fork of Yeraze/meshmonitor for the rory.technology platform.
+#
+# Builds the platform image on every push to `platform` and publishes it to the
+# internal registry, where the Ansible-managed Compose deployment pins the
+# commit tag. See FORK.md for the patch this branch carries and why.
+when:
+  - event: [push, manual]
+    branch: platform
+
+steps:
+  # The Dockerfile needs both git submodules (protobufs, TAKPacket-SDK) and
+  # fails fast when they are missing.
+  submodules:
+    image: alpine/git:latest
+    commands:
+      - git submodule update --init --recursive
+
+  build-and-push:
+    image: docker:cli
+    environment:
+      DOCKER_BUILDKIT: "1"
+    commands:
+      # The internal registry uses the Tailscale ACL as its access boundary and
+      # does not require an HTTP auth challenge.
+      - docker build -t docker-registry.apps.rory.technology/$CI_REPO_NAME:$CI_COMMIT_SHA .
+      - docker push docker-registry.apps.rory.technology/$CI_REPO_NAME:$CI_COMMIT_SHA
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+

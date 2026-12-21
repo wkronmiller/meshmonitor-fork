@@ -32,6 +32,7 @@ import type { RequestHandler } from 'express';
 import { dataEventEmitter, type DataEvent } from './dataEventEmitter.js';
 import { logger } from '../../utils/logger.js';
 import { getEnvironmentConfig } from '../config/environment.js';
+import { isAuthDisabled, resolveTrustedUser } from '../auth/trustedAccess.js';
 import databaseService from '../../services/database.js';
 import { ALL_SOURCES } from '../../db/repositories/index.js';
 import { automationTraceBus, MAX_TRACE_MS, tracePayloadSourceId, redactAutomationTracePayload } from './automation/automationTraceBus.js';
@@ -473,6 +474,18 @@ export function initializeWebSocket(
           }
         } catch (err) {
           logger.warn(`[WebSocket] Token validation error:`, err);
+        }
+      }
+    }
+
+    if (userId === undefined) {
+      // Fork patch: with DISABLE_AUTH the network is the boundary, so a
+      // handshake that carries no session or token still resolves to the
+      // trusted administrator.
+      if (isAuthDisabled()) {
+        const trusted = await resolveTrustedUser();
+        if (trusted) {
+          userId = trusted.id;
         }
       }
     }
